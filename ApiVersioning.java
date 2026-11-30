@@ -35,7 +35,7 @@ public final class ApiVersioning {
             e.getResponseHeaders().set("X-API-Version","2.0");
             write(e, 426, "{\"success\":false,\"error\":{\"code\":\"VERSION_INCOMPATIBLE\","
                     + "\"message\":\"Este endpoint requiere API 2.0; tu cliente indica version "
-                    + quote(client) + ". Usa /api/v1/academic/assignments para compatibilidad.\"},"
+                    + ". Usa /api/v1/academic/assignments para compatibilidad.\",\"clientVersion\":" + quote(client) + "},"
                     + "\"requiredVersion\":\"2.0\",\"compatibilityEndpoint\":\"/api/version/compatibility\"}");
             return false;
         }
