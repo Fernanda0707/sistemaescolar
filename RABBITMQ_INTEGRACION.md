@@ -4,7 +4,7 @@
 
 RabbitMQ funciona como un **broker de mensajes independiente**. Cuando el backend Java recibe `POST /api/notifications/send` y está habilitado `RABBITMQ_ENABLED=true`, publica un evento persistente en la cola duradera `escolar.notificaciones.v1`. Un proceso Python separado (`rabbitmq_worker.py`) lo consume y confirma con **ACK** después de procesarlo.
 
-**El trabajador actual solo registra en consola el ID/tipo del evento; no manda correos ni SMS reales.** La API responde HTTP **202 Encolado**, que significa que RabbitMQ confirmó que el mensaje entró a la cola, **no** que la notificación llegó al destinatario.
+**El trabajador actual solo registra en consola el ID/tipo del evento; no manda correos ni SMS reales.** El formulario **Notificaciones** del Sistema Escolar llama ahora al backend Java, en lugar de simular el envío solo en el navegador. La API responde HTTP **202 Encolado**, que significa que RabbitMQ confirmó que el mensaje entró a la cola, **no** que la notificación llegó al destinatario.
 
 La publicación usa RabbitMQ **Management HTTP API (puerto 15672)** para no incorporar Maven al backend Java existente. El consumidor utiliza AMQP con `pika` (puerto 5672). La cola se crea como duradera; los mensajes se publican con `delivery_mode=2`.
 
