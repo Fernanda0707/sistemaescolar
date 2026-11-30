@@ -1889,31 +1889,49 @@
             `).join('') || '<p class="text-xs text-slate-500">Sin avisos pendientes.</p>';
         }
 
-        function handleSendNotification(e) {
+        async function handleSendNotification(e) {
             e.preventDefault();
-            if (state.currentUser.rol === 'ALUMNO') {
-                showToast("⛔ Los alumnos no pueden emitir boletines masivos.");
+            if (!state.currentUser || !['ADMINISTRACION','PROFESOR','FINANZAS'].includes(state.currentUser.rol)) {
+                showToast("⛔ Tu rol no permite enviar notificaciones.");
                 return;
             }
-
-            const stdId = document.getElementById('notif-std-id').value;
+            const stdId = document.getElementById('notif-std-id').value.trim();
             const canal = document.getElementById('notif-channel').value;
-            const titulo = document.getElementById('notif-title').value;
-            const mensaje = document.getElementById('notif-msg').value;
-
-            state.notifications.unshift({
-                id: `notif_${Date.now().toString().slice(-3)}`,
-                studentId: stdId,
-                canal,
-                titulo,
-                mensaje,
-                fecha: new Date().toLocaleString()
-            });
-
-            renderNotifications();
-            showToast("📩 Notificación institucional enviada.");
-            document.getElementById('notif-title').value = '';
-            document.getElementById('notif-msg').value = '';
+            const titulo = document.getElementById('notif-title').value.trim();
+            const mensaje = document.getElementById('notif-msg').value.trim();
+            if (!stdId || !titulo || !mensaje) {
+                showToast('Completa destinatario, título y mensaje.');
+                return;
+            }
+            const btn = e.target.querySelector('button[type="submit"]');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/notifications/send', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({destinatario: stdId, canal, titulo, mensaje})
+                });
+                const result = await res.json();
+                if (!res.ok) throw new Error(result.error || 'HTTP ' + res.status);
+                const queued = res.status === 202 && result.status === 'encolado';
+                state.notifications.unshift({
+                    id: result.event_id || 'notif_' + Date.now(),
+                    studentId: stdId,
+                    canal, titulo, mensaje,
+                    fecha: new Date().toLocaleString('es-MX'),
+                    estatus: queued ? 'EN_COLA' : 'PROCESADO_DEMO'
+                });
+                renderNotifications();
+                showToast(queued ? '📨 Evento enviado a la cola RabbitMQ. Pendiente de procesar.' :
+                    '📩 Solicitud procesada por el servidor (modo sin RabbitMQ).');
+                document.getElementById('notif-title').value = '';
+                document.getElementById('notif-msg').value = '';
+            } catch (error) {
+                showToast('❌ No se pudo registrar la notificación en el servidor.');
+                console.error('Error al publicar notificación:', error);
+            } finally {
+                if (btn) btn.disabled = false;
+            }
         }
 
         function exportReport(format) {
