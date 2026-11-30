@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Versionado de APIs · Sistema Escolar</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,Segoe UI,sans-serif}
+*{box-sizing:border-box}body{background:#0c1426;color:#e8f2ff;margin:0}
+main{max-width:1080px;margin:40px auto;padding:0 20px}h1{margin-bottom:5px}
+p{color:#a9bdd9;line-height:1.6}h2{font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+section{background:#1b2a43;border:1px solid #334765;border-radius:14px;padding:20px}
+button{background:#4f46e5;color:white;border:none;padding:12px;border-radius:10px;font-weight:700;cursor:pointer;width:100%;text-align:left}
+button:hover{background:#6366f1}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1324;padding:15px;border-radius:12px;min-height:82px;font-size:12px}
+.badge{font-weight:700;color:#70e8b1}.warning{color:#ffcf71}.error{color:#ff8293}
+label{display:block;margin-top:8px;color:#a9bdd9}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<p style="font-size:12px;text-transform:uppercase;letter-spacing:2px">Demostración de compatibilidad entre servicios</p>
+<h1>Versiones de API · 1.0 vs 2.0</h1>
+<p>El compañero puede continuar usando el contrato antiguo sin cambios. Los nuevos clientes pueden adoptar JSON 2.0. El modo estricto demuestra un fallo de contrato cuando se solicita un endpoint 2.0 desde un cliente 1.0.</p>
+<div class="grid">
+<section><h2>1 · Cliente antiguo compatible</h2>
+<p>El servidor reconoce que el compañero está usando la versión anterior y muestra una advertencia, sin bloquearlo.</p>
+<button id="old">Consultar cliente 1.0 (compatible)</button>
+<pre id="old-result" aria-live="polite">Sin ejecutar</pre></section>
+<section><h2>2 · Cliente antiguo incompatible</h2>
+<p>La misma versión 1.0 en modo estricto recibe <b>HTTP 426</b>: necesita actualizarse.</p>
+<button id="strict">Probar incompatibilidad 1.0 → 2.0</button>
+<pre id="strict-result" aria-live="polite">Sin ejecutar</pre></section>
+<section><h2>3 · Académico 1.0 (JSON clásico)</h2>
+<p>Un arreglo JSON de cursos con <code>curso_id</code>, <code>materia</code>, <code>profesor</code> y <code>cupo_actual</code>.</p>
+<button id="academic-old">Consultar Académico 1.0</button>
+<pre id="academic-old-result" aria-live="polite">Sin ejecutar</pre></section>
+<section><h2>4 · Académico 2.0 (nuevo contrato)</h2>
+<p>Un objeto con <code>success</code>, <code>apiVersion</code>, <code>data.courses</code> y <code>meta</code>; nombres y estructura renovados.</p>
+<button id="academic-new">Consultar Académico 2.0</button>
+<pre id="academic-new-result" aria-live="polite">Sin ejecutar</pre></section>
+<section><h2>5 · Intento inválido directo a 2.0</h2>
+<p>Cabecera <code>X-Client-API-Version: 1.0</code> enviada a la ruta v2, para observar rechazo HTTP 426.</p>
+<button id="direct">Enviar cabecera incompatible</button>
+<pre id="direct-result" aria-live="polite">Sin ejecutar</pre></section>
+<section><h2>6 · Cliente actualizado</h2>
+<p>La compatibilidad indica que el cliente utiliza 2.0 y tiene acceso al contrato nuevo.</p>
+<button id="new">Comprobar versión 2.0</button>
+<pre id="new-result" aria-live="polite">Sin ejecutar</pre></section>
+</div>
+<p><strong>Notificaciones:</strong> los clientes viejos conservan <code>POST /api/notifications/send</code> o <code>/api/v1/notifications/send</code>. Los clientes nuevos pueden usar <code>POST /api/v2/notifications/send</code>, con respuesta JSON estructurada y estado de la cola RabbitMQ si está habilitada. No enviaremos mensajes desde esta demo para evitar efectos de escritura.</p>
+<p><a href="/" style="color:#9caffe">Volver al Sistema Escolar</a></p>
+</main><script>
+async function run(id,path,options={}){
+ const area=document.getElementById(id+'-result');area.textContent='Consultando...';
+ try{
+  const response=await fetch(path,{cache:'no-store',...options});
+  const data=await response.json();
+  const warning=response.headers.get('X-API-Warning');
+  area.textContent='HTTP '+response.status+(warning?'\nAVISO: '+warning:'')+'\n'+JSON.stringify(data,null,2).slice(0,4500);
+  area.style.borderLeft=response.status>=400?'4px solid #ff8293':warning?'4px solid #ffcf71':'4px solid #70e8b1';
+ }catch(err){area.textContent='Error de conexión: '+err.message;}
+}
+const actions={
+ old:()=>run('old','/api/version/compatibility?client_version=1.0&mode=compatible'),
+ strict:()=>run('strict','/api/version/compatibility?client_version=1.0&mode=strict'),
+ 'academic-old':()=>run('academic-old','/api/v1/academic/assignments'),
+ 'academic-new':()=>run('academic-new','/api/v2/academic/assignments', {headers:{'X-Client-API-Version':'2.0'}}),
+ direct:()=>run('direct','/api/v2/academic/assignments',{headers:{'X-Client-API-Version':'1.0'}}),
+ new:()=>run('new','/api/version/compatibility?client_version=2.0&mode=strict')
+};
+Object.entries(actions).forEach(([id,fn])=>document.getElementById(id).addEventListener('click',fn));
+</script></body></html>
