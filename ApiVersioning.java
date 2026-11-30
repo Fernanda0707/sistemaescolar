@@ -29,7 +29,7 @@ public final class ApiVersioning {
     }
 
     /** Solo la v2 bloquea clientes que explícitamente declaran 1.0. */
-    private static boolean acceptsV2(HttpExchange e) throws IOException {
+    public static boolean acceptsV2(HttpExchange e) throws IOException {
         String client = e.getRequestHeaders().getFirst("X-Client-API-Version");
         if (client != null && !"2.0".equals(client.trim())) {
             e.getResponseHeaders().set("X-API-Version","2.0");
@@ -82,6 +82,57 @@ public final class ApiVersioning {
                     +",\"total\":"+count+"},\"meta\":{\"generatedAt\":"+quote(Instant.now().toString())
                     +",\"filterTeacher\":"+quote(teacher)+"}}";
             write(exchange,200,result);
+        };
+    }
+
+    /** Contrato v2 de notificaciones: petición vieja compatible, respuesta envelope nueva. */
+    public static HttpHandler notificationsV2(NotificationService notifications) {
+        return exchange -> {
+            exchange.getResponseHeaders().set("X-API-Version","2.0");
+            if (!"POST".equals(exchange.getRequestMethod())) {
+                write(exchange,405,"{\"success\":false,\"error\":{\"code\":\"METHOD_NOT_ALLOWED\"}}");
+                return;
+            }
+            if (!acceptsV2(exchange)) return;
+            byte[] body = exchange.getRequestBody().readNBytes(8193);
+            if (body.length > 8192) {
+                write(exchange,413,"{\"success\":false,\"error\":{\"code\":\"PAYLOAD_TOO_LARGE\"}}");
+                return;
+            }
+            // Misma petición v1, distinto contrato de respuesta v2.
+            Map<String,String> data=EscolarHttpServer.parseSimpleJson(new String(body,StandardCharsets.UTF_8));
+            String recipient=data.getOrDefault("destinatario","");
+            String channel=data.getOrDefault("canal","EMAIL").toUpperCase(java.util.Locale.ROOT);
+            String title=data.getOrDefault("titulo","Aviso institucional");
+            String message=data.getOrDefault("mensaje","");
+            if(recipient.isBlank()||message.isBlank()){
+                write(exchange,400,"{\"success\":false,\"error\":{\"code\":\"VALIDATION_ERROR\","
+                    +"\"message\":\"Destinatario y mensaje son obligatorios\"}}");
+                return;
+            }
+            if (RabbitMqPublisher.enabled()) {
+                Map<String,String> event=new HashMap<>();
+                event.put("destinatario",recipient);event.put("canal",channel);
+                event.put("titulo",title);event.put("mensaje",message);
+                try {
+                    String id=RabbitMqPublisher.publishNotification(event);
+                    write(exchange,202,"{\"success\":true,\"apiVersion\":\"2.0\","
+                        +"\"data\":{\"eventId\":"+quote(id)+",\"delivery\":{\"state\":\"QUEUED\","
+                        +"\"transport\":\"rabbitmq\",\"delivered\":false}},"
+                        +"\"meta\":{\"requestedAt\":"+quote(Instant.now().toString())+"}}");
+                } catch(InterruptedException interrupted){
+                    Thread.currentThread().interrupt();
+                    write(exchange,503,"{\"success\":false,\"error\":{\"code\":\"BROKER_INTERRUPTED\"}}");
+                } catch(Exception failure){
+                    write(exchange,503,"{\"success\":false,\"error\":{\"code\":\"BROKER_UNAVAILABLE\"}}");
+                }
+                return;
+            }
+            notifications.sendNotification(recipient,channel,title,message);
+            write(exchange,200,"{\"success\":true,\"apiVersion\":\"2.0\","
+                +"\"data\":{\"delivery\":{\"state\":\"PROCESSED_DEMO\","
+                +"\"transport\":\"local\",\"delivered\":false}},"
+                +"\"meta\":{\"requestedAt\":"+quote(Instant.now().toString())+"}}");
         };
     }
 
