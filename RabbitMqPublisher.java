@@ -62,7 +62,7 @@ public final class RabbitMqPublisher {
 
     private static String send(HttpRequest req, int expectedStatus) throws IOException, InterruptedException {
         HttpResponse<String> response = CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != expectedStatus)
+        if (response.statusCode() != expectedStatus && !(expectedStatus == 201 && response.statusCode() == 204))
             throw new IOException("RabbitMQ Management HTTP " + response.statusCode());
         return response.body();
     }
