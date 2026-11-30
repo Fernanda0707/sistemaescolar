@@ -47,7 +47,7 @@ public class EscolarHttpServer {
         // Solo se expone index.html; nunca exponer el directorio entero ni claves.
         com.sun.net.httpserver.HttpContext schoolPage = server.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
-            if (!"/".equals(path) && !"/index.html".equals(path) && !"/AccessDemo.js".equals(path)) {
+            if (!"/".equals(path) && !"/index.html".equals(path) && !"/AccessDemo.js".equals(path) && !"/versiones.html".equals(path)) {
                 sendJsonResponse(exchange, 404, "{\"error\":\"Pagina no encontrada\"}");
                 return;
             }
@@ -57,7 +57,7 @@ public class EscolarHttpServer {
             }
             try {
                 boolean javascript = "/AccessDemo.js".equals(path);
-                java.nio.file.Path file = java.nio.file.Path.of(javascript ? "AccessDemo.js" : "index.html");
+                java.nio.file.Path file = java.nio.file.Path.of(javascript ? "AccessDemo.js" : "/versiones.html".equals(path) ? "versiones.html" : "index.html");
                 if (!java.nio.file.Files.isRegularFile(file)) {
                     sendJsonResponse(exchange, 404, "{\"error\":\"No se encontro index.html en la carpeta actual\"}");
                     return;
@@ -75,11 +75,21 @@ public class EscolarHttpServer {
         schoolPage.getFilters().add(ServiceMetrics.forService("escolar"));
 
         // 1. Endpoint: Consultar asignaciones académicas (para Nóminas)
-        server.createContext("/api/academic/assignments", new AcademicHandler(academicService))
+        com.sun.net.httpserver.HttpContext academicLegacy = server.createContext("/api/academic/assignments", new AcademicHandler(academicService));
+        academicLegacy.getFilters().add(ApiVersioning.legacyWarning());
+        academicLegacy.getFilters().add(ServiceMetrics.forService("academico"));
+        server.createContext("/api/v1/academic/assignments", new AcademicHandler(academicService))
+                .getFilters().add(ApiVersioning.legacyWarning());
+        server.createContext("/api/v2/academic/assignments", ApiVersioning.academicV2(academicService))
                 .getFilters().add(ServiceMetrics.forService("academico"));
 
         // 2. Endpoint: Enviar notificación (para Nóminas)
-        server.createContext("/api/notifications/send", new NotificationHandler(notificationService));
+        server.createContext("/api/notifications/send", new NotificationHandler(notificationService))
+                .getFilters().add(ApiVersioning.legacyWarning());
+        server.createContext("/api/v1/notifications/send", new NotificationHandler(notificationService))
+                .getFilters().add(ApiVersioning.legacyWarning());
+        server.createContext("/api/v2/notifications/send", ApiVersioning.notificationsV2(notificationService));
+        server.createContext("/api/version/compatibility", ApiVersioning::compatibility);
 
         // 3. Endpoint proxy/cliente: Consultar empleado docente en Nóminas
         server.createContext("/api/nominas/docente", new NominasDocenteHandler(httpClient))
@@ -102,6 +112,10 @@ public class EscolarHttpServer {
         System.out.println("🚀 Servidor HTTP de Control Escolar ACTIVO en puerto " + PORT);
         System.out.println("   - WEB  http://localhost:" + PORT + "/");
         System.out.println("   - GET  http://localhost:" + PORT + "/api/academic/assignments");
+        System.out.println("   - GET  http://localhost:" + PORT + "/api/v1/academic/assignments");
+        System.out.println("   - GET  http://localhost:" + PORT + "/api/v2/academic/assignments");
+        System.out.println("   - GET  http://localhost:" + PORT + "/api/version/compatibility");
+        System.out.println("   - WEB  http://localhost:" + PORT + "/versiones.html");
         System.out.println("   - POST http://localhost:" + PORT + "/api/notifications/send");
         System.out.println("   - GET  http://localhost:" + PORT + "/api/nominas/docente?query=...");
         System.out.println("   - GET  http://localhost:" + PORT + "/api/nominas/contrato?empleado_id=...");
@@ -413,7 +427,7 @@ public class EscolarHttpServer {
         return map;
     }
 
-    private static Map<String, String> parseSimpleJson(String json) {
+    static Map<String, String> parseSimpleJson(String json) {
         Map<String, String> map = new HashMap<>();
         if (json == null || json.isBlank()) return map;
         String clean = json.trim();
