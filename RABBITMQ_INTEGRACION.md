@@ -26,7 +26,54 @@ Interfaz Sistema Escolar
                                       Procesa/ACK y registra evento
 ```
 
-## Preparación en Windows
+## Instalación NATIVA en Windows (sin Docker, recomendada para la clase)
+
+No necesitas Docker. RabbitMQ puede instalarse como un **servicio de Windows** y utiliza los mismos puertos de esta integración: Management `15672` y AMQP `5672`.
+
+1. Instala Erlang/OTP **de 64 bits** desde https://www.erlang.org/downloads y después RabbitMQ Server para Windows desde https://www.rabbitmq.com/docs/install-windows (ambos como administrador). Verifica versiones compatibles en https://www.rabbitmq.com/docs/which-erlang.
+2. Ve a la carpeta `sbin` de la versión que instalaste, por ejemplo (ajusta la versión):
+
+```powershell
+cd "C:\Program Files\RabbitMQ Server\rabbitmq_server-4.2.9\sbin"
+.\rabbitmq-plugins.bat enable rabbitmq_management
+.\rabbitmqctl.bat status
+```
+
+Si el servicio no está activo, compruébalo en `services.msc` (servicio **RabbitMQ**) e inícialo desde allí, o utiliza su script de servicio con permisos de administrador siguiendo la guía oficial. Si `rabbitmqctl` no se conecta, revisa servicio, versión Erlang instalada y configuración de Windows.
+
+3. Crea una cuenta local de pruebas diferente de `guest` (usa una contraseña fuerte; estos comandos quedan en el historial de la terminal):
+
+```powershell
+.\rabbitmqctl.bat add_user escolar_demo "REEMPLAZA_CON_CONTRASENA_FUERTE"
+.\rabbitmqctl.bat set_permissions -p / escolar_demo ".*" ".*" ".*"
+.\rabbitmqctl.bat set_user_tags escolar_demo management
+```
+
+4. Abre una terminal **nueva** en la carpeta del Sistema Escolar y usa **las mismas credenciales** (no publiques contraseñas en capturas):
+
+```powershell
+$env:RABBITMQ_USER = "escolar_demo"
+$env:RABBITMQ_PASSWORD = "REEMPLAZA_CON_CONTRASENA_FUERTE"
+$env:RABBITMQ_ENABLED = "true"
+# OpenWeatherMap (si usas Clima): $env:OPENWEATHER_API_KEY = "TU_CLAVE_PRIVADA"
+javac -encoding UTF-8 Main.java ProfactClient.java WeatherHandler.java ServiceMetrics.java RabbitMqPublisher.java EscolarHttpServer.java
+java EscolarHttpServer
+```
+
+5. En una **segunda** terminal PowerShell configura nuevamente `RABBITMQ_USER` y `RABBITMQ_PASSWORD` con los mismos valores. Ejecuta:
+
+```powershell
+python -m pip install pika
+python rabbitmq_worker.py
+```
+
+6. Accede a `http://127.0.0.1:15672/` y comprueba la cola `escolar.notificaciones.v1`. Luego envía un aviso desde **Notificaciones** del Sistema Escolar o utiliza la prueba HTTP descrita más abajo.
+
+No se utiliza `docker compose` en este procedimiento. El archivo `docker-compose.rabbitmq.yml` es opcional para otros entornos, pero **no es necesario instalar ni ejecutar Docker** para la entrega.
+
+---
+
+## Preparación opcional en Windows con Docker (NO necesaria para la clase)
 
 Requisitos: Docker Desktop, Java 11+, Python 3.9+.
 
