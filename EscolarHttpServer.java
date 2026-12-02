@@ -90,6 +90,9 @@ public class EscolarHttpServer {
                 .getFilters().add(ApiVersioning.legacyWarning());
         server.createContext("/api/v2/notifications/send", ApiVersioning.notificationsV2(notificationService));
         server.createContext("/api/version/compatibility", ApiVersioning::compatibility);
+        // Estado de Cuenta: contratos v1/v2 independientes, sin pagos ni timbrado.
+        server.createContext("/api/v1/finance/account-status", FinanceVersioning.handler(financeService, false));
+        server.createContext("/api/v2/finance/account-status", FinanceVersioning.handler(financeService, true));
 
         // 3. Endpoint proxy/cliente: Consultar empleado docente en Nóminas
         server.createContext("/api/nominas/docente", new NominasDocenteHandler(httpClient))
