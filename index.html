@@ -666,16 +666,10 @@
                     </span>
                 </div>
 
-                <!-- CONFIGURACIÓN IP NÓMINAS -->
-                <div class="bg-slate-800 border border-slate-700 p-4 rounded-xl flex items-center justify-between gap-4 flex-wrap">
-                    <div>
-                        <p class="text-xs font-bold text-white">Dirección de la API de Nóminas (Python)</p>
-                        <p class="text-[11px] text-slate-400">Si tu compañero está en otra computadora, escribe aquí su IP (ej: <code class="text-emerald-400">http://192.168.1.125:8000</code>).</p>
-                    </div>
-                    <div class="flex gap-2 items-center">
-                        <input type="text" id="nominas-server-url" value="http://127.0.0.1:8000" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white font-mono w-60">
-                        <button onclick="guardarUrlNominas()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition">Guardar IP</button>
-                    </div>
+                <div class="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-2">
+                    <h4 class="font-bold text-sm">Resiliencia de Nóminas</h4>
+                    <p class="text-xs text-slate-300">Servicio principal :8000 · Timeout 2 s por intento · 1 retry · Alternativo DEMO :8001.</p>
+                    <p class="text-xs text-amber-300">La IP del compañero se configura con NOMINAS_URL en el servidor Java. La pantalla mostrará una advertencia si usa respaldo.</p>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -2100,88 +2094,51 @@
         // ==========================================
         // CONSUMO DE SERVICIOS DE NÓMINAS (API REST)
         // ==========================================
+        // Resiliencia del proxy Java: tiempo maximo, retry y servicio alternativo.
         function guardarUrlNominas() {
-            const val = document.getElementById('nominas-server-url').value.trim();
-            localStorage.setItem('nominas_api_url', val);
-            showToast('IP de Nóminas guardada: ' + val);
+            showToast('Configura NOMINAS_URL en PowerShell antes de iniciar Java.');
         }
-
+        function drawNominasResult(target, label, data, response) {
+            target.replaceChildren();
+            const fallback=response.headers.get('X-Resilience-Source')==='fallback';
+            const title=document.createElement('p');
+            title.className='font-bold text-white mb-2';
+            title.textContent=label;
+            const status=document.createElement('p');
+            status.className=fallback?'text-amber-300 mb-2':'text-emerald-300 mb-2';
+            status.textContent=fallback
+                ? '⚠ Servicio alternativo DEMO: datos no verificados, NO utilizarlos para nóminas.'
+                : '✓ Datos obtenidos del servicio principal.';
+            const attempts=document.createElement('p');
+            attempts.className='text-xs text-slate-400 mb-2';
+            attempts.textContent='Intentos al principal: '+(response.headers.get('X-Resilience-Attempts')||'1');
+            target.append(title,status,attempts);
+            const pre=document.createElement('pre');
+            pre.className='text-xs whitespace-pre-wrap break-all max-h-72 overflow-auto';
+            pre.textContent=JSON.stringify(data,null,2);
+            target.append(pre);
+        }
         async function consultarDocenteNominas() {
-            const query = (document.getElementById('nominas-docente-search')?.value || '').trim();
-            const box = document.getElementById('nominas-docente-result');
-            box.innerHTML = '<span class="text-indigo-400 animate-pulse">Consultando EmpleadoService en Nóminas (:8000)...</span>';
+            const query=(document.getElementById('nominas-docente-search')?.value||'').trim();
+            const box=document.getElementById('nominas-docente-result');
+            box.textContent='Consultando con timeout y retry...';
             try {
-                const base = (document.getElementById('nominas-server-url')?.value.trim() || 'http://127.0.0.1:8000').replace(/\/+$/, '');
-                const resp = await fetch(`${base}/api/external/docente?query=${encodeURIComponent(query)}`);
-                const data = await resp.json();
-                if (!resp.ok || !data.encontrado) throw new Error(data.error || 'Docente no encontrado');
-                box.innerHTML = `
-                    <div class="w-full space-y-2 text-slate-200 text-left">
-                        <div class="flex items-center justify-between pb-1 border-b border-slate-700">
-                            <strong class="text-emerald-400 text-sm">${data.nombre_completo}</strong>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${data.activo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
-                                ${data.activo ? '● ACTIVO EN NÓMINAS' : '○ INACTIVO'}
-                            </span>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2 text-[11px]">
-                            <div><span class="text-slate-400">ID Empleado:</span> <span class="font-mono text-white">#${data.id}</span></div>
-                            <div><span class="text-slate-400">RFC:</span> <span class="font-mono text-white">${data.rfc}</span></div>
-                            <div><span class="text-slate-400">CURP:</span> <span class="font-mono text-white">${data.curp || '—'}</span></div>
-                            <div><span class="text-slate-400">Puesto:</span> <span class="text-white">${data.puesto || '—'}</span></div>
-                            <div><span class="text-slate-400">Correo:</span> <span class="text-white">${data.correo || '—'}</span></div>
-                            <div><span class="text-slate-400">Salario:</span> <span class="text-emerald-300 font-bold">$${Number(data.salario || 0).toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</span></div>
-                        </div>
-                        <p class="text-[10px] text-emerald-400/80 pt-1 border-t border-slate-800">✓ Validado con la base de datos nominas.db</p>
-                    </div>
-                `;
-            } catch(err) {
-                box.innerHTML = `
-                    <div class="text-center text-rose-400 space-y-1">
-                        <p class="font-bold">❌ Error al conectar con Nóminas</p>
-                        <p class="text-[11px] text-slate-400">${err.message}</p>
-                        <p class="text-[10px] text-slate-500">Verifica que tu compañero tenga iniciado 'python web.py' en su laptop.</p>
-                    </div>
-                `;
-            }
+                const res=await fetch('/api/nominas/docente?query='+encodeURIComponent(query),{cache:'no-store'});
+                const data=await res.json();
+                if(!res.ok||!data.encontrado)throw new Error(data.error||'No se encontró el docente');
+                drawNominasResult(box,'Expediente docente',data,res);
+            } catch(error) { box.textContent='❌ '+error.message; }
         }
-
         async function consultarContratoNominas() {
-            const id = (document.getElementById('nominas-contrato-id')?.value || '').trim();
-            const box = document.getElementById('nominas-contrato-result');
-            box.innerHTML = '<span class="text-indigo-400 animate-pulse">Consultando ContratoService en Nóminas (:8000)...</span>';
+            const id=(document.getElementById('nominas-contrato-id')?.value||'').trim();
+            const box=document.getElementById('nominas-contrato-result');
+            box.textContent='Consultando contrato con timeout y retry...';
             try {
-                const base = (document.getElementById('nominas-server-url')?.value.trim() || 'http://127.0.0.1:8000').replace(/\/+$/, '');
-                const resp = await fetch(`${base}/api/external/contrato?empleado_id=${encodeURIComponent(id)}`);
-                const data = await resp.json();
-                if (!resp.ok || !data.encontrado) throw new Error(data.error || 'Contrato no encontrado');
-                box.innerHTML = `
-                    <div class="w-full space-y-2 text-slate-200 text-left">
-                        <div class="flex items-center justify-between pb-1 border-b border-slate-700">
-                            <strong class="text-emerald-400 text-sm">Contrato #${data.id} (Empleado #${data.empleado_id})</strong>
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">
-                                ● CONTRATO VIGENTE
-                            </span>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2 text-[11px]">
-                            <div><span class="text-slate-400">Tipo de Contrato:</span> <span class="font-semibold text-white">${data.tipo_contrato}</span></div>
-                            <div><span class="text-slate-400">Jornada:</span> <span class="text-white">${data.tipo_jornada}</span></div>
-                            <div><span class="text-slate-400">Inicio:</span> <span class="font-mono text-white">${data.fecha_inicio}</span></div>
-                            <div><span class="text-slate-400">Fin:</span> <span class="font-mono text-white">${data.fecha_fin || 'Indefinido'}</span></div>
-                            <div><span class="text-slate-400">Sueldo Mensual:</span> <span class="text-emerald-300 font-bold">$${Number(data.salario_mensual || 0).toLocaleString('es-MX', {minimumFractionDigits:2})} MXN</span></div>
-                            <div><span class="text-slate-400">Condiciones:</span> <span class="text-slate-300">${data.condiciones || 'Estándar'}</span></div>
-                        </div>
-                        <p class="text-[10px] text-emerald-400/80 pt-1 border-t border-slate-800">✓ Información laboral certificada por ContratoService</p>
-                    </div>
-                `;
-            } catch(err) {
-                box.innerHTML = `
-                    <div class="text-center text-rose-400 space-y-1">
-                        <p class="font-bold">❌ Error al consultar contrato</p>
-                        <p class="text-[11px] text-slate-400">${err.message}</p>
-                        <p class="text-[10px] text-slate-500">Verifica que tu compañero tenga iniciado 'python web.py' en su laptop.</p>
-                    </div>
-                `;
-            }
+                const res=await fetch('/api/nominas/contrato?empleado_id='+encodeURIComponent(id),{cache:'no-store'});
+                const data=await res.json();
+                if(!res.ok||!data.encontrado)throw new Error(data.error||'No se encontró el contrato');
+                drawNominasResult(box,'Contrato docente',data,res);
+            } catch(error) {box.textContent='❌ '+error.message;}
         }
 
         window.addEventListener('DOMContentLoaded', () => {

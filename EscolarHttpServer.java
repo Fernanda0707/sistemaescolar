@@ -95,11 +95,11 @@ public class EscolarHttpServer {
         server.createContext("/api/v2/finance/account-status", FinanceVersioning.handler(financeService, true));
 
         // 3. Endpoint proxy/cliente: Consultar empleado docente en Nóminas
-        server.createContext("/api/nominas/docente", new NominasDocenteHandler(httpClient))
+        server.createContext("/api/nominas/docente", exchange -> ResilientNominas.handle(exchange, true))
                 .getFilters().add(ServiceMetrics.forService("nominas"));
 
         // 4. Endpoint proxy/cliente: Consultar contrato docente en Nóminas
-        server.createContext("/api/nominas/contrato", new NominasContratoHandler(httpClient))
+        server.createContext("/api/nominas/contrato", exchange -> ResilientNominas.handle(exchange, false))
                 .getFilters().add(ServiceMetrics.forService("nominas"));
 
         // 5. Endpoint de Facturación: Timbrado CFDI Profact v2.0
@@ -109,7 +109,9 @@ public class EscolarHttpServer {
         server.createContext("/api/weather/", new WeatherHandler())
                 .getFilters().add(ServiceMetrics.forService("clima"));
 
-        server.setExecutor(null); // default executor
+        // Las consultas remotas pueden esperar 2+2+2 s; evitar que bloqueen
+        // las solicitudes del resto del Sistema Escolar.
+        server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(8));
         server.start();
         System.out.println("============================================================");
         System.out.println("🚀 Servidor HTTP de Control Escolar ACTIVO en puerto " + PORT);
@@ -415,7 +417,7 @@ public class EscolarHttpServer {
         }
     }
 
-    private static Map<String, String> parseQueryParams(String query) {
+    static Map<String, String> parseQueryParams(String query) {
         Map<String, String> map = new HashMap<>();
         if (query == null || query.isBlank()) return map;
         for (String param : query.split("&")) {

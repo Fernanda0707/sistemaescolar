@@ -22,7 +22,7 @@ public final class WeatherHandler implements HttpHandler {
             "lluvia", "precipitation_new",
             "temperatura", "temp_new");
     private final HttpClient client = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(8)).build();
+            .connectTimeout(Duration.ofSeconds(2)).build();
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
     private static final class Cached {
@@ -91,32 +91,44 @@ public final class WeatherHandler implements HttpHandler {
             send(exchange, 200, previous.contentType, previous.bytes);
             return;
         }
-        try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(upstream))
-                    .timeout(Duration.ofSeconds(12)).GET().build();
-            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
-            int status = response.statusCode();
-            if (status != 200) {
-                error(exchange, status == 401 ? 502 : 503,
-                        status == 401 ? "OpenWeatherMap rechazo la API key" :
-                                "OpenWeatherMap no esta disponible (HTTP " + status + ")");
+        // Timeout y un retry solo para la consulta JSON actual. Las capas PNG
+        // conservan un solo intento para evitar multiplicar peticiones de tiles.
+        int maxAttempts = tile ? 1 : 2;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                HttpRequest request = HttpRequest.newBuilder(URI.create(upstream))
+                        .timeout(Duration.ofSeconds(2)).GET().build();
+                HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                int status = response.statusCode();
+                if (status == 200) {
+                    byte[] bytes = response.body();
+                    if (bytes.length > 2_000_000) {
+                        error(exchange, 502, "Respuesta del clima demasiado grande");return;
+                    }
+                    String type = tile ? "image/png" : "application/json; charset=utf-8";
+                    cache.put(cacheKey, new Cached(bytes, type,
+                            System.currentTimeMillis() + (tile ? 600_000 : 300_000)));
+                    exchange.getResponseHeaders().set("X-Resilience-Attempts", String.valueOf(attempt));
+                    send(exchange, 200, type, bytes);
+                    return;
+                }
+                // 401/403 son errores de configuracion, y 404 no se corrige reintentando.
+                if (status < 500 && status != 429) {
+                    error(exchange, status == 401 ? 502 : 503,
+                            status == 401 ? "OpenWeatherMap rechazo la API key"
+                                    : "OpenWeatherMap devolvio HTTP " + status);
+                    return;
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                error(exchange, 503, "Consulta interrumpida");
                 return;
+            } catch (Exception ex) {
+                // Timeout/red, reintentar solo hasta maxAttempts.
             }
-            String type = tile ? "image/png" : "application/json; charset=utf-8";
-            byte[] bytes = response.body();
-            if (bytes.length > 2_000_000) {
-                error(exchange, 502, "Respuesta del clima demasiado grande");
-                return;
-            }
-            cache.put(cacheKey, new Cached(bytes, type,
-                    System.currentTimeMillis() + (tile ? 600_000 : 300_000)));
-            send(exchange, 200, type, bytes);
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            error(exchange, 503, "Consulta interrumpida");
-        } catch (Exception ex) {
-            error(exchange, 502, "Error al consultar OpenWeatherMap");
         }
+        exchange.getResponseHeaders().set("X-Resilience-Attempts", String.valueOf(maxAttempts));
+        error(exchange, 503, "Clima no disponible despues del timeout y reintento");
     }
 
     private static void error(HttpExchange e, int status, String message) throws IOException {
