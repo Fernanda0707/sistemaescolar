@@ -415,7 +415,7 @@ public class EscolarHttpServer {
         }
     }
 
-    private static Map<String, String> parseQueryParams(String query) {
+    static Map<String, String> parseQueryParams(String query) {
         Map<String, String> map = new HashMap<>();
         if (query == null || query.isBlank()) return map;
         for (String param : query.split("&")) {
