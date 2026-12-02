@@ -95,11 +95,11 @@ public class EscolarHttpServer {
         server.createContext("/api/v2/finance/account-status", FinanceVersioning.handler(financeService, true));
 
         // 3. Endpoint proxy/cliente: Consultar empleado docente en Nóminas
-        server.createContext("/api/nominas/docente", new NominasDocenteHandler(httpClient))
+        server.createContext("/api/nominas/docente", exchange -> ResilientNominas.handle(exchange, true))
                 .getFilters().add(ServiceMetrics.forService("nominas"));
 
         // 4. Endpoint proxy/cliente: Consultar contrato docente en Nóminas
-        server.createContext("/api/nominas/contrato", new NominasContratoHandler(httpClient))
+        server.createContext("/api/nominas/contrato", exchange -> ResilientNominas.handle(exchange, false))
                 .getFilters().add(ServiceMetrics.forService("nominas"));
 
         // 5. Endpoint de Facturación: Timbrado CFDI Profact v2.0
