@@ -279,6 +279,15 @@
 
             <!-- CURSOS Y HORARIOS -->
             <section id="tab-courses" class="hidden space-y-6">
+                <div class="p-5 bg-slate-800 rounded-xl border border-slate-700 space-y-3">
+                    <h3 class="font-bold">Cursos y Horarios · Versiones del servicio</h3>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="courses-v1-button" onclick="selectServiceVersion('courses','1.0')" class="px-4 py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white">Versión 1.0</button>
+                        <button type="button" id="courses-v2-button" onclick="selectServiceVersion('courses','2.0')" class="px-4 py-2 rounded-lg text-sm font-bold bg-slate-700">Versión 2.0</button>
+                    </div>
+                    <p class="text-xs text-slate-400">1.0: tabla tradicional. 2.0: tarjetas de materias con capacidad anidada y nueva respuesta JSON.</p>
+                </div>
+                <div id="courses-v1-content" class="space-y-5">
                 <div class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden shadow-lg">
                     <div class="p-4 bg-slate-800/80 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
                         <div>
@@ -310,6 +319,15 @@
                         </thead>
                         <tbody id="courses-table-body" class="divide-y divide-slate-700/50 text-sm"></tbody>
                     </table>
+                </div>
+                </div>
+                <div id="courses-v2-content" class="hidden bg-slate-800 rounded-xl border border-slate-700 p-5 space-y-4">
+                    <h3 class="font-bold text-lg">Oferta académica · Versión 2.0</h3>
+                    <p class="text-xs text-slate-400">GET /api/v2/academic/assignments</p>
+                    <div id="courses-v2-summary" class="text-sm text-indigo-300"></div>
+                    <div id="courses-v2-items" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                    <p id="courses-v2-status" role="status" class="text-xs text-slate-400"></p>
+                    <details class="bg-slate-950 rounded-lg p-3"><summary class="text-indigo-300 text-sm cursor-pointer">Mostrar JSON 2.0</summary><pre id="courses-v2-json" class="text-xs whitespace-pre-wrap break-all max-h-64 overflow-auto mt-2"></pre></details>
                 </div>
             </section>
 
