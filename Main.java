@@ -508,6 +508,9 @@ class FinanceService {
     public double getIngresosTotalesPeriodo() { return 3750000.00; }
     public double getPorcentajeMorosidad() { return 2.4; }
 
+    /** Snapshot de cargos para endpoints de consulta versionados. */
+    public Collection<Charge> getChargesSnapshot() { return new ArrayList<>(chargesDb.values()); }
+
     public void printAccountStatus(String studentId) {
         System.out.println("\n--- [GET /api/v1/finance/account-status/" + studentId + "] ---");
         double saldoPendiente = 0;

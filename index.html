@@ -279,6 +279,15 @@
 
             <!-- CURSOS Y HORARIOS -->
             <section id="tab-courses" class="hidden space-y-6">
+                <div class="p-5 bg-slate-800 rounded-xl border border-slate-700 space-y-3">
+                    <h3 class="font-bold">Cursos y Horarios · Versiones del servicio</h3>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="courses-v1-button" onclick="selectServiceVersion('courses','1.0')" class="px-4 py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white">Versión 1.0</button>
+                        <button type="button" id="courses-v2-button" onclick="selectServiceVersion('courses','2.0')" class="px-4 py-2 rounded-lg text-sm font-bold bg-slate-700">Versión 2.0</button>
+                    </div>
+                    <p class="text-xs text-slate-400">1.0: tabla tradicional. 2.0: tarjetas de materias con capacidad anidada y nueva respuesta JSON.</p>
+                </div>
+                <div id="courses-v1-content" class="space-y-5">
                 <div class="bg-slate-800 border border-slate-700 rounded-xl overflow-hidden shadow-lg">
                     <div class="p-4 bg-slate-800/80 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
                         <div>
@@ -310,6 +319,15 @@
                         </thead>
                         <tbody id="courses-table-body" class="divide-y divide-slate-700/50 text-sm"></tbody>
                     </table>
+                </div>
+                </div>
+                <div id="courses-v2-content" class="hidden bg-slate-800 rounded-xl border border-slate-700 p-5 space-y-4">
+                    <h3 class="font-bold text-lg">Oferta académica · Versión 2.0</h3>
+                    <p class="text-xs text-slate-400">GET /api/v2/academic/assignments</p>
+                    <div id="courses-v2-summary" class="text-sm text-indigo-300"></div>
+                    <div id="courses-v2-items" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                    <p id="courses-v2-status" role="status" class="text-xs text-slate-400"></p>
+                    <details class="bg-slate-950 rounded-lg p-3"><summary class="text-indigo-300 text-sm cursor-pointer">Mostrar JSON 2.0</summary><pre id="courses-v2-json" class="text-xs whitespace-pre-wrap break-all max-h-64 overflow-auto mt-2"></pre></details>
                 </div>
             </section>
 
@@ -442,6 +460,15 @@
 
             <!-- FINANZAS Y ESTADO DE CUENTA -->
             <section id="tab-finance" class="hidden space-y-6">
+                <div class="p-5 bg-slate-800 rounded-xl border border-slate-700 space-y-3">
+                    <h3 class="font-bold">Estado de Cuenta · Versiones del servicio</h3>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" id="finance-v1-button" onclick="selectServiceVersion('finance','1.0')" class="px-4 py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white">Versión 1.0</button>
+                        <button type="button" id="finance-v2-button" onclick="selectServiceVersion('finance','2.0')" class="px-4 py-2 rounded-lg text-sm font-bold bg-slate-700">Versión 2.0</button>
+                    </div>
+                    <p id="finance-version-message" class="text-xs text-slate-400">1.0: cargos y pagos de demostración. 2.0: resumen financiero renovado con JSON estructurado del backend.</p>
+                </div>
+                <div id="finance-v1-content" class="space-y-6">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="md:col-span-2 bg-slate-800 border border-slate-700 p-6 rounded-xl space-y-4">
                         <div class="flex justify-between items-center">
@@ -470,6 +497,21 @@
                     <p class="text-xs text-amber-400">Solo demostración. Sin cobros reales ni facturas fiscales.</p>
                     <div id="payment-demo-history" class="space-y-2 text-sm text-slate-300"></div>
                     <p class="text-xs text-slate-500">Datos guardados únicamente en este navegador (localStorage).</p>
+                </div>
+                </div>
+                <div id="finance-v2-content" class="hidden space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-slate-800 p-5 rounded-xl border border-slate-700"><p class="text-xs text-slate-400">Saldo pendiente</p><p id="finance-v2-pending" class="text-2xl font-bold text-rose-400">—</p></div>
+                        <div class="bg-slate-800 p-5 rounded-xl border border-slate-700"><p class="text-xs text-slate-400">Pagos registrados</p><p id="finance-v2-paid" class="text-2xl font-bold text-emerald-400">—</p></div>
+                        <div class="bg-slate-800 p-5 rounded-xl border border-slate-700"><p class="text-xs text-slate-400">Número de cargos</p><p id="finance-v2-count" class="text-2xl font-bold">—</p></div>
+                    </div>
+                    <div class="bg-slate-800 p-5 rounded-xl border border-slate-700 space-y-4">
+                        <h3 class="font-bold text-lg">Cargos · Contrato 2.0</h3>
+                        <p class="text-xs text-slate-400">Datos DEMO del servicio Java. Los pagos simulados del navegador no alteran los datos del backend.</p>
+                        <div id="finance-v2-items" class="space-y-3"></div>
+                        <p id="finance-v2-status" class="text-xs text-slate-400" role="status"></p>
+                        <details class="bg-slate-950 rounded-lg p-3"><summary class="text-sm cursor-pointer text-indigo-300">Mostrar JSON 2.0</summary><pre id="finance-v2-json" class="text-xs whitespace-pre-wrap break-all max-h-64 overflow-auto mt-2"></pre></details>
+                    </div>
                 </div>
             </section>
 
@@ -1760,6 +1802,105 @@
             renderAttendance();
             renderStudents();
             showToast(`✅ Asistencia de ${estatus} registrada.`);
+        }
+
+        // Cada módulo conserva su pantalla 1.0 y ofrece una vista 2.0 real desde Java.
+        const serviceVersions = {finance:'1.0',courses:'1.0'};
+        const moneyV2 = n => Number(n || 0).toLocaleString('es-MX', {style:'currency',currency:'MXN'});
+
+        function setServiceVersionButtons(module, selected) {
+            for (const version of ['1.0','2.0']) {
+                const suffix = version === '1.0' ? 'v1' : 'v2';
+                const button = document.getElementById(module + '-' + suffix + '-button');
+                const content = document.getElementById(module + '-' + suffix + '-content');
+                if (content) content.classList.toggle('hidden', selected !== version);
+                if (button) button.className = selected === version
+                    ? 'px-4 py-2 rounded-lg text-sm font-bold bg-indigo-600 text-white'
+                    : 'px-4 py-2 rounded-lg text-sm font-bold bg-slate-700 text-slate-300 hover:bg-slate-600';
+            }
+        }
+
+        async function selectServiceVersion(module, version) {
+            if (!Object.hasOwn(serviceVersions,module) || !['1.0','2.0'].includes(version)) return;
+            serviceVersions[module] = version;
+            setServiceVersionButtons(module,version);
+            if (version === '1.0') {
+                if (module === 'finance') renderFinance();
+                else renderCourses();
+                return;
+            }
+            if (module === 'finance') await renderFinanceV2();
+            else await renderCoursesV2();
+        }
+
+        async function renderFinanceV2() {
+            const status = document.getElementById('finance-v2-status');
+            status.textContent = 'Consultando Estado de Cuenta 2.0...';
+            try {
+                const res=await fetch('/api/v2/finance/account-status', {
+                    cache:'no-store',headers:{'X-Client-API-Version':'2.0'}
+                });
+                const payload=await res.json();
+                if (!res.ok || !payload.success) throw new Error(payload.error?.message || 'HTTP '+res.status);
+                const total=payload.data.summary;
+                document.getElementById('finance-v2-pending').textContent=moneyV2(total.pending.value);
+                document.getElementById('finance-v2-paid').textContent=moneyV2(total.paid.value);
+                document.getElementById('finance-v2-count').textContent=payload.data.charges.length;
+                document.getElementById('finance-v2-json').textContent=JSON.stringify(payload,null,2);
+                const list=document.getElementById('finance-v2-items');
+                list.replaceChildren();
+                const studentId=state.currentUser?.rol==='ALUMNO' ? state.currentUser.id : null;
+                const charges=studentId?payload.data.charges.filter(c=>c.student.id===studentId):payload.data.charges;
+                // El backend es una demostración compartida: no ofrece auth y no expone cargos reales.
+                for(const c of charges) {
+                    const card=document.createElement('div');
+                    card.className='border border-slate-700 bg-slate-900/60 rounded-xl p-4';
+                    const title=document.createElement('p');
+                    title.className='font-semibold text-white';
+                    title.textContent=c.description+' · '+c.chargeId;
+                    const detail=document.createElement('p');
+                    detail.className='text-sm text-slate-300 mt-1';
+                    detail.textContent='Alumno '+c.student.id+' | '+moneyV2(c.amount.value)+' | '+c.payment.status+' | Vence '+c.payment.dueDate;
+                    card.append(title,detail);list.append(card);
+                }
+                if(!charges.length)list.textContent='Sin cargos para este alumno en los datos DEMO del backend.';
+                status.textContent='Contrato API '+payload.apiVersion+' · '+charges.length+' cargos visibles';
+            } catch (error) {
+                status.textContent='Error consultando versión 2.0: '+error.message;
+            }
+        }
+
+        async function renderCoursesV2() {
+            const status=document.getElementById('courses-v2-status');
+            status.textContent='Consultando Académico 2.0...';
+            try {
+                const res=await fetch('/api/v2/academic/assignments',{
+                    cache:'no-store',headers:{'X-Client-API-Version':'2.0'}
+                });
+                const payload=await res.json();
+                if(!res.ok || !payload.success)throw new Error(payload.error?.message || 'HTTP '+res.status);
+                document.getElementById('courses-v2-json').textContent=JSON.stringify(payload,null,2);
+                document.getElementById('courses-v2-summary').textContent=
+                    payload.data.total+' cursos · Contrato API '+payload.apiVersion+' · '+payload.meta.generatedAt;
+                const box=document.getElementById('courses-v2-items');
+                box.replaceChildren();
+                for(const course of payload.data.courses) {
+                    const card=document.createElement('article');
+                    card.className='rounded-xl border border-slate-700 bg-slate-900/70 p-4 space-y-2';
+                    const title=document.createElement('h4');title.className='font-bold text-white';
+                    title.textContent=course.subject+' · '+course.group;
+                    const teacher=document.createElement('p');teacher.className='text-sm text-slate-300';
+                    teacher.textContent='Docente: '+course.teacher.fullName+' | Aula: '+course.room;
+                    const slots=document.createElement('p');slots.className='text-xs text-emerald-300';
+                    slots.textContent='Cupo '+course.capacity.enrolled+'/'+course.capacity.limit+
+                        ' · Lugares disponibles: '+Math.max(0,course.capacity.limit-course.capacity.enrolled);
+                    card.append(title,teacher,slots);box.append(card);
+                }
+                if(!payload.data.courses.length)box.textContent='No hay cursos registrados.';
+                status.textContent='Vista 2.0 cargada correctamente.';
+            }catch(error){
+                status.textContent='Error consultando versión 2.0: '+error.message;
+            }
         }
 
         function renderFinance() {
