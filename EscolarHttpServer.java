@@ -109,7 +109,9 @@ public class EscolarHttpServer {
         server.createContext("/api/weather/", new WeatherHandler())
                 .getFilters().add(ServiceMetrics.forService("clima"));
 
-        server.setExecutor(null); // default executor
+        // Las consultas remotas pueden esperar 2+2+2 s; evitar que bloqueen
+        // las solicitudes del resto del Sistema Escolar.
+        server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(8));
         server.start();
         System.out.println("============================================================");
         System.out.println("🚀 Servidor HTTP de Control Escolar ACTIVO en puerto " + PORT);
