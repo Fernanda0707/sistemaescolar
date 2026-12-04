@@ -222,6 +222,30 @@ public class EscolarHttpServer {
                 return;
             }
 
+            if (RabbitMqPublisher.enabled()) {
+                // Modo asincrono: solo encola. NO afirmar que el correo o SMS ya fue entregado.
+                Map<String, String> event = new HashMap<>();
+                event.put("destinatario", destinatario);
+                event.put("canal", canal);
+                event.put("titulo", titulo);
+                event.put("mensaje", mensaje);
+                try {
+                    String id = RabbitMqPublisher.publishNotification(event);
+                    sendJsonResponse(exchange, 202,
+                        "{\"status\":\"encolado\",\"broker\":\"rabbitmq\",\"event_id\":\""
+                        + escapeJson(id) + "\",\"mensaje\":\"Evento en cola, pendiente de procesamiento\"}");
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    sendJsonResponse(exchange, 503, "{\"error\":\"Publicacion interrumpida\"}");
+                } catch (Exception failure) {
+                    // Sin confirmacion de cola, no ejecutar en paralelo la version sincrona:
+                    // evita duplicar efectos si el broker recibio el evento antes del error.
+                    sendJsonResponse(exchange, 503,
+                        "{\"error\":\"No se pudo confirmar el encolado en RabbitMQ\"}");
+                }
+                return;
+            }
+            // Compatibilidad: si RabbitMQ no esta habilitado, usar el flujo existente.
             notificationService.sendNotification(destinatario, canal, titulo, mensaje);
 
             String responseJson = "{"
